@@ -4,23 +4,52 @@ An end-to-end CI/CD pipeline that automatically builds and deploys a static webs
 
 **Push to `main` → CodePipeline triggers → CodeBuild syncs files to S3 → CloudFront cache is invalidated → live site updates within seconds.**
 
-## Architecture
+---
+
+## 🏗️ Architecture
 
 ```mermaid
-flowchart LR
-    Dev[Developer] -->|git push| GH[GitHub Repo]
-    GH -->|webhook via CodeStar Connection| CP[CodePipeline]
+graph LR
+    %% Entities
+    Dev[Developer]
+    Git[GitHub Repo]
+    CF[CloudFront Distribution]
+    SiteVisitor[Site Visitor]
+    
+    %% AWS Services (Storage)
+    ArtS3[(S3 Artifact Bucket\nInternal Pipeline)]
+    WebS3[(S3 Website Bucket\nPrivate Origin)]
 
-    subgraph Pipeline
-        CP --> Source[Source Stage]
-        Source --> Build[Build Stage - CodeBuild]
+    %% Pipeline Subgraph
+    subgraph Pipeline [AWS CodePipeline]
+        direction LR
+        Source[Source Stage]
+        Build[Build Stage\nCodeBuild]
+        
+        Source -- "stores source.zip" --> ArtS3
+        ArtS3 -- "downloads source.zip" --> Build
     end
 
-    Build -->|aws s3 sync| S3[(S3 Bucket<br/>private origin)]
-    Build -->|create-invalidation| CF[CloudFront Distribution]
-    S3 -.->|origin access via OAC| CF
-    CF -->|HTTPS| User[Site Visitor]
-```
+    %% Flow
+    Dev -- "git push" --> Git
+    Git -- "webhook via CodeStar" --> Pipeline
+    
+    %% Post-Build Actions
+    Build -- "aws s3 sync" --> WebS3
+    Build -- "create-invalidation" --> CF
+    
+    %% Delivery
+    WebS3 -. "origin access via OAC" .-> CF
+    CF -- "HTTPS" --> SiteVisitor
+    
+    %% Styling
+    classDef aws fill:#FF9900,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef git fill:#24292e,stroke:#fff,stroke-width:2px,color:white;
+    classDef general fill:#f4f4f4,stroke:#333,stroke-width:2px;
+    
+    class ArtS3,WebS3,Source,Build,CF aws;
+    class Git git;
+    class Dev,SiteVisitor general;
 
 ## How it works
 
