@@ -50,6 +50,7 @@ graph LR
     class ArtS3,WebS3,Source,Build,CF aws;
     class Git git;
     class Dev,SiteVisitor general;
+```
 
 ## How it works
 
